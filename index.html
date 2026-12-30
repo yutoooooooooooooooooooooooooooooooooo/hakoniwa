@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>四季の箱庭</title>
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://yutoooooooooooooooooooooooooooooooooo.github.io/hakoniwa/">
+<meta property="og:title" content="四季の箱庭">
+<meta property="og:description" content="触れると木が育ち、星が灯る庭">
+<meta property="og:image" content="https://yutoooooooooooooooooooooooooooooooooo.github.io/hakoniwa/card.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://yutoooooooooooooooooooooooooooooooooo.github.io/hakoniwa/card.png">
+<meta name="claude:search" content="触って育てる音の出る庭。地面に触れると木が生え、空に触れると星が灯る。春夏秋冬で景色と音色が変わる、癒やし系のインタラクティブアート。">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@500;700&display=swap" rel="stylesheet">
+<style>
+:root{box-sizing:border-box;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0);color-scheme:dark}
+html,body{height:100%;margin:0}
+body{background:#141a33;color:#f6f1ff;font-family:"Shippori Mincho",serif;display:flex;flex-direction:column;user-select:none}
+#stage{flex:1;position:relative;min-height:0}
+canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
+header{position:absolute;top:14px;right:14px;writing-mode:vertical-rl;pointer-events:none;text-shadow:0 1px 8px #000a}
+h1{font-size:1.5rem;margin:0;letter-spacing:.15em}
+p{margin:0 10px 0 0;font-size:.8rem}
+nav{display:flex;gap:6px;padding:10px;justify-content:center;flex-wrap:wrap}
+button{font:inherit;color:inherit;background:none;border:1px solid #ffffff55;border-radius:99px;min-width:44px;min-height:44px;padding:0 14px;cursor:pointer}
+button[aria-pressed=true]{background:#f6f1ff;color:#141a33}
+button:focus-visible{outline:2px solid #ffd479}
+</style>
+</head>
+<body>
+<div id="stage"><canvas aria-label="箱庭。触れると木や星が生まれます"></canvas>
+<header><h1>四季の箱庭</h1><p>地に触れて木を、空に触れて星を</p></header></div>
+<nav>
+<button data-s="0" aria-pressed="true">春</button><button data-s="1">夏</button><button data-s="2">秋</button><button data-s="3">冬</button>
+<button id="snd" aria-pressed="false">音を出す</button><button id="clr">更地にする</button>
+</nav>
+<script>
+const S=[
+ {sky:['#3b4a86','#f2b8c6'],hill:'#4d6b5c',ground:'#2f4a3c',leaf:['#ffc4d6','#ff9fbd','#ffe3ec'],notes:[0,2,4,7,9]},
+ {sky:['#07102e','#1f5a78'],hill:'#14403f',ground:'#0b2a29',leaf:['#5fd08a','#2f9e6b','#a5e887'],notes:[0,2,5,7,11]},
+ {sky:['#38244f','#ef9a5a'],hill:'#6b4432',ground:'#43291f',leaf:['#ff7a3d','#d93a2b','#ffc247'],notes:[0,3,5,7,10]},
+ {sky:['#1b2440','#8fa6c4'],hill:'#aebbd0',ground:'#dfe6f2',leaf:['#ffffff','#cfe0ff','#eef4ff'],notes:[0,2,3,7,8]}];
+const c=document.querySelector('canvas'),g=c.getContext('2d');
+const calm=matchMedia('(prefers-reduced-motion: reduce)').matches;
+let W,H,s=0,trees=[],stars=[],falls=[],ac=null,on=false;
+const R=(a,b)=>a+Math.random()*(b-a);
+function size(){const d=devicePixelRatio||1;W=c.clientWidth;H=c.clientHeight;c.width=W*d;c.height=H*d;g.setTransform(d,0,0,d,0,0)}
+new ResizeObserver(size).observe(c);
+function note(p,len=1.6){
+ if(!on||!ac)return;
+ const n=S[s].notes,i=Math.floor(p*10),f=220*2**((n[i%5]+12*Math.floor(i/5))/12);
+ const o=ac.createOscillator(),v=ac.createGain(),t=ac.currentTime;
+ o.type=s==3?'sine':'triangle';o.frequency.value=f;
+ v.gain.setValueAtTime(0,t);v.gain.linearRampToValueAtTime(.14,t+.02);v.gain.exponentialRampToValueAtTime(.001,t+len);
+ o.connect(v).connect(ac.destination);o.start(t);o.stop(t+len);
+}
+function grow(len,depth){
+ const t={len,a:R(.3,.6),b:R(.3,.6),kids:[],leaf:[]};
+ if(depth>0)t.kids=[grow(len*R(.68,.8),depth-1),grow(len*R(.68,.8),depth-1)];
+ if(depth<2)for(let i=0;i<5;i++)t.leaf.push([R(-12,12),R(-12,12),R(2,5),i%3]);
+ return t;
+}
+function branch(t,x,y,ang,age,d,time){
+ const k=Math.min(1,Math.max(0,age*2-d*.55));if(!k)return;
+ const w=calm?0:Math.sin(time/1100+x/90)*.012*d,a=ang+w;
+ const nx=x+Math.sin(a)*t.len*k,ny=y-Math.cos(a)*t.len*k;
+ g.strokeStyle=s==3?'#4a4458':'#3a2622';g.lineWidth=Math.max(1,t.len/8);g.lineCap='round';
+ g.beginPath();g.moveTo(x,y);g.lineTo(nx,ny);g.stroke();
+ if(t.kids[0]){branch(t.kids[0],nx,ny,a-t.a,age,d+1,time);branch(t.kids[1],nx,ny,a+t.b,age,d+1,time)}
+ if(k==1)for(const [dx,dy,r,col] of t.leaf){
+  g.fillStyle=S[s].leaf[col];g.beginPath();g.arc(nx+dx,ny+dy,s==3?r*.5:r,0,7);g.fill();
+  if(!calm&&falls.length<140&&Math.random()<.0004)falls.push({x:nx+dx,y:ny+dy,col,p:R(0,6)});
+ }
+}
+const gy=()=>H*.74;
+function plant(x,y){
+ const depth=Math.min(1,(y-gy())/(H-gy()));
+ trees.push({x,y,t:grow(H*(.07+depth*.06),5),born:performance.now()});
+ trees.sort((a,b)=>a.y-b.y);if(trees.length>12)trees.shift();
+}
+let last=0;
+c.addEventListener('pointerdown',e=>{
+ const r=c.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top;
+ if(y>gy()){plant(x,y);[0,.12,.24].forEach((d,i)=>setTimeout(()=>note(x/W*.6+i*.15),d*1000))}
+ else{stars.push({x,y,born:performance.now()});if(stars.length>60)stars.shift();note(1-y/H)}
+});
+function hill(base,amp,col,seed){
+ g.fillStyle=col;g.beginPath();g.moveTo(0,H);
+ for(let x=0;x<=W+8;x+=8)g.lineTo(x,base+Math.sin(x/130+seed)*amp+Math.sin(x/47+seed)*amp*.3);
+ g.lineTo(W,H);g.fill();
+}
+function frame(time){
+ const q=S[s],sk=g.createLinearGradient(0,0,0,H*.75);
+ sk.addColorStop(0,q.sky[0]);sk.addColorStop(1,q.sky[1]);g.fillStyle=sk;g.fillRect(0,0,W,H);
+ g.fillStyle='#fff6d8';g.shadowColor='#fff6d8';g.shadowBlur=40;g.beginPath();g.arc(W*.2,H*.18,26,0,7);g.fill();g.shadowBlur=0;
+ g.strokeStyle='#ffffff40';g.lineWidth=1;g.beginPath();
+ stars.forEach((p,i)=>{i?g.lineTo(p.x,p.y):g.moveTo(p.x,p.y)});g.stroke();
+ for(const p of stars){const r=3+(calm?0:Math.sin(time/300+p.x))+Math.max(0,8-(time-p.born)/60);g.fillStyle='#fff3b0';g.beginPath();g.arc(p.x,p.y,Math.max(1,r),0,7);g.fill()}
+ hill(H*.66,26,q.hill,1);hill(gy(),10,q.ground,4);
+ for(const t of trees)branch(t.t,t.x,t.y,0,calm?9:(time-t.born)/2200,0,time);
+ if(!calm){
+  if((s==3||s==0)&&falls.length<90&&Math.random()<.2)falls.push({x:R(0,W),y:-5,col:0,p:R(0,6)});
+  falls=falls.filter(f=>f.y<H);
+  for(const f of falls){f.y+=.6;f.x+=Math.sin(time/500+f.p)*.7;g.fillStyle=q.leaf[f.col];g.beginPath();g.ellipse(f.x,f.y,3.5,s==3?3.5:2,f.p+time/600,0,7);g.fill()}
+  if(s==1)for(let i=0;i<24;i++){const x=(i*97+Math.sin(time/1700+i)*40+W)%W,y=H*.6+(i*53%(H*.35))+Math.cos(time/1300+i*2)*20;g.fillStyle=`rgba(220,255,120,${.5+.5*Math.sin(time/400+i*3)})`;g.beginPath();g.arc(x,y,2.5,0,7);g.fill()}
+ }
+ if(on&&time-last>2600){last=time;note(Math.random(),3)}
+ requestAnimationFrame(frame);
+}
+document.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>{
+ s=+b.dataset.s;falls=[];document.querySelectorAll('[data-s]').forEach(x=>x.setAttribute('aria-pressed',x==b));note(.5)});
+snd.onclick=()=>{on=!on;ac=ac||new (window.AudioContext||window.webkitAudioContext)();ac.resume();snd.setAttribute('aria-pressed',on);snd.textContent=on?'音を消す':'音を出す';note(.5)};
+clr.onclick=()=>{trees=[];stars=[];falls=[]};
+size();
+[[.18,.86],[.52,.8],[.82,.9]].forEach(([x,y])=>plant(W*x,H*y));
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
